@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
+    # ── Admin console ───────────────────────────────────────────────────
+    ADMIN_EMAIL: str = "admin@brandselevates.online"
+    ADMIN_PASSWORD: str = "i'll write my self on file"
+
     # ── Azure OpenAI (text) — GPT-4.1-mini deployment ─────────────────
     AZURE_OPENAI_ENDPOINT: str = ""
     AZURE_OPENAI_API_KEY: str = ""

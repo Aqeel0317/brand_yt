@@ -1,0 +1,59 @@
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_admin_guard
+from app.core.config import get_settings
+from app.core.security import create_access_token
+from app.db.database import get_db
+from app.db.models import User
+from app.schemas.admin import AdminLoginRequest, AdminTokenResponse, AdminUserOut, AdminUsersResponse
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+settings = get_settings()
+
+
+def _credentials_match(email: str, password: str) -> bool:
+    if not settings.ADMIN_EMAIL or not settings.ADMIN_PASSWORD:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Admin credentials not configured",
+        )
+    email_ok = secrets.compare_digest(email.lower(), settings.ADMIN_EMAIL.lower())
+    password_ok = secrets.compare_digest(password, settings.ADMIN_PASSWORD)
+    return email_ok and password_ok
+
+
+@router.post("/login", response_model=AdminTokenResponse)
+def admin_login(body: AdminLoginRequest) -> AdminTokenResponse:
+    if not _credentials_match(body.email, body.password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin credentials")
+
+    token = create_access_token(subject="admin", extra_claims={"role": "admin"})
+    return AdminTokenResponse(access_token=token, admin_email=settings.ADMIN_EMAIL)
+
+
+@router.get("/users", response_model=AdminUsersResponse)
+def list_users(
+    _: dict = Depends(get_admin_guard),
+    db: Session = Depends(get_db),
+) -> AdminUsersResponse:
+    users = (
+        db.query(User)
+        .order_by(User.created_at.desc())
+        .all()
+    )
+
+    payload = [
+        AdminUserOut(
+            id=user.id,
+            name=user.name,
+            email=user.email,
+            created_at=user.created_at,
+            has_onboarding=user.onboarding is not None,
+        )
+        for user in users
+    ]
+    return AdminUsersResponse(count=len(payload), users=payload)
+*** End of File

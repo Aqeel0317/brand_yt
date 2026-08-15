@@ -28,4 +28,3 @@ class AdminUserOut(BaseModel):
 class AdminUsersResponse(BaseModel):
     count: int
     users: list[AdminUserOut]
-*** End of File

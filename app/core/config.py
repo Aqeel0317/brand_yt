@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     # ── Admin console ───────────────────────────────────────────────────
     ADMIN_EMAIL: str = "admin@brandselevates.online"
-    ADMIN_PASSWORD: str = "i'll write my self on file"
+    ADMIN_PASSWORD: str = "Password@1122"
 
     # ── Azure OpenAI (text) — GPT-4.1-mini deployment ─────────────────
     AZURE_OPENAI_ENDPOINT: str = ""

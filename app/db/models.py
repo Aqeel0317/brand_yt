@@ -1,0 +1,119 @@
+import datetime as dt
+
+from sqlalchemy import (
+    JSON, Boolean, DateTime, ForeignKey, Integer, String, Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.database import Base
+
+
+def utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    onboarding: Mapped["OnboardingProfile"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    channels: Mapped[list["Channel"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class OnboardingProfile(Base):
+    """Stores the user's answers to the onboarding questionnaire plus the
+    resulting niche/channel suggestions, so we don't have to re-run the
+    quiz or re-call the AI every time the dashboard loads."""
+
+    __tablename__ = "onboarding_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
+
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)  # raw Q&A
+    strengths: Mapped[list] = mapped_column(JSON, default=list)
+    weaknesses: Mapped[list] = mapped_column(JSON, default=list)
+    interests: Mapped[list] = mapped_column(JSON, default=list)
+
+    suggested_niches: Mapped[list] = mapped_column(JSON, default=list)  # AI/rule output
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="onboarding")
+
+
+class Channel(Base):
+    __tablename__ = "channels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    channel_url: Mapped[str] = mapped_column(String(500))
+    channel_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    channel_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    niche: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    subscriber_count: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recent_video_titles: Mapped[list] = mapped_column(JSON, default=list)
+    recent_videos: Mapped[list] = mapped_column(JSON, default=list)  # per-video views/rating/date from RSS
+    analytics: Mapped[dict] = mapped_column(JSON, default=dict)  # computed view trend/cadence/best-worst
+    analysis: Mapped[dict] = mapped_column(JSON, default=dict)  # AI: niche, strengths, mistakes, ideas
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="channels")
+    roadmaps: Mapped[list["Roadmap"]] = relationship(
+        back_populates="channel", cascade="all, delete-orphan"
+    )
+
+
+class Roadmap(Base):
+    """One generated weekly roadmap for a channel."""
+
+    __tablename__ = "roadmaps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"), index=True)
+
+    week_start: Mapped[dt.date] = mapped_column(DateTime(timezone=True))
+    week_end: Mapped[dt.date] = mapped_column(DateTime(timezone=True))
+    trending_topics: Mapped[list] = mapped_column(JSON, default=list)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    channel: Mapped["Channel"] = relationship(back_populates="roadmaps")
+    video_ideas: Mapped[list["VideoIdea"]] = relationship(
+        back_populates="roadmap", cascade="all, delete-orphan", order_by="VideoIdea.day_index"
+    )
+
+
+class VideoIdea(Base):
+    __tablename__ = "video_ideas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    roadmap_id: Mapped[int] = mapped_column(ForeignKey("roadmaps.id"), index=True)
+
+    day_index: Mapped[int] = mapped_column(Integer)  # 0-6 within the week
+    day_label: Mapped[str] = mapped_column(String(20))  # "Monday" etc.
+    video_type: Mapped[str] = mapped_column(String(10))  # "short" | "long"
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text)
+    thumbnail_prompt: Mapped[str] = mapped_column(Text)
+    caption: Mapped[str] = mapped_column(Text)
+    hashtags: Mapped[list] = mapped_column(JSON, default=list)
+    posting_time: Mapped[str] = mapped_column(String(64))
+    trending_topic_used: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    roadmap: Mapped["Roadmap"] = relationship(back_populates="video_ideas")

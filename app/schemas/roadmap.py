@@ -1,0 +1,40 @@
+import datetime as dt
+
+from pydantic import BaseModel
+
+
+class RoadmapGenerateRequest(BaseModel):
+    channel_id: int
+    # Optional overrides — if omitted, pulled from the user's onboarding profile.
+    focus_note: str | None = None
+
+
+class VideoIdeaOut(BaseModel):
+    id: int
+    day_index: int
+    day_label: str
+    video_type: str
+    title: str
+    description: str
+    thumbnail_prompt: str
+    caption: str
+    hashtags: list[str]
+    posting_time: str
+    trending_topic_used: str | None
+
+    class Config:
+        from_attributes = True
+
+
+class RoadmapOut(BaseModel):
+    id: int
+    channel_id: int
+    week_start: dt.datetime
+    week_end: dt.datetime
+    trending_topics: list[str]
+    summary: str | None
+    created_at: dt.datetime
+    video_ideas: list[VideoIdeaOut]
+
+    class Config:
+        from_attributes = True

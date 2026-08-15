@@ -1,0 +1,52 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # ── Database ────────────────────────────────────────────────────────
+    # Local dev / default: SQLite file (see db/database.py).
+    # Production (Azure): set DB_HOST/DB_USER/DB_PASSWORD/DB_NAME and the
+    # app automatically switches to Azure Database for PostgreSQL Flexible
+    # Server. DATABASE_URL is an escape hatch if you'd rather pass a full
+    # connection string directly.
+    DATABASE_URL: str = ""
+    DB_USER: str = ""
+    DB_PASSWORD: str = ""
+    DB_HOST: str = ""
+    DB_PORT: int = 5432
+    DB_NAME: str = ""
+    DB_SSLMODE: str = "require"
+
+    # ── Auth ────────────────────────────────────────────────────────────
+    JWT_SECRET: str = "change-me-to-a-long-random-string"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+
+    # ── Azure OpenAI (text) — GPT-4.1-mini deployment ─────────────────
+    AZURE_OPENAI_ENDPOINT: str = ""
+    AZURE_OPENAI_API_KEY: str = ""
+    AZURE_OPENAI_DEPLOYMENT: str = "gpt-4.1-mini"
+    AZURE_OPENAI_API_VERSION: str = "2024-08-01-preview"
+
+    # ── Trending topic search (DuckDuckGo — no API key required) ──────
+    DDG_MAX_RESULTS: int = 8
+    DDG_REGION: str = "wt-wt"
+
+    # ── App behavior ────────────────────────────────────────────────────
+    ROADMAP_DAYS: int = 7
+    CHANNEL_FETCH_TIMEOUT_SECONDS: float = 15.0
+
+    # ── CORS ────────────────────────────────────────────────────────────
+    ALLOWED_ORIGINS: str = "http://localhost:5173"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,4 +1,5 @@
 import datetime as dt
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -7,6 +8,23 @@ class RoadmapGenerateRequest(BaseModel):
     channel_id: int
     # Optional overrides — if omitted, pulled from the user's onboarding profile.
     focus_note: str | None = None
+
+
+class RoadmapBriefQuestion(BaseModel):
+    key: str
+    question: str
+    helper: str
+    type: Literal["select", "text"]
+    options: list[str] | None = None
+
+
+class RoadmapBriefQuestionList(BaseModel):
+    questions: list[RoadmapBriefQuestion]
+
+
+class RoadmapBriefGenerateRequest(BaseModel):
+    channel_id: int
+    answers: dict[str, str]
 
 
 class VideoIdeaOut(BaseModel):

@@ -6,10 +6,55 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.database import get_db
 from app.db.models import Channel, OnboardingProfile, Roadmap, User, VideoIdea
-from app.schemas.roadmap import RoadmapGenerateRequest, RoadmapOut
+from app.schemas.roadmap import (
+    RoadmapBriefGenerateRequest,
+    RoadmapBriefQuestionList,
+    RoadmapGenerateRequest,
+    RoadmapOut,
+)
 from app.services.roadmap_generator import generate_weekly_roadmap
 
 router = APIRouter(prefix="/api/roadmaps", tags=["roadmaps"])
+
+BRIEF_QUESTIONS = [
+    {
+        "key": "goal",
+        "question": "What outcome should this week focus on?",
+        "helper": "Examples: spike subscribers, revive watch time, promote a product, prep for launch.",
+        "type": "select",
+        "options": ["Spike subscribers", "Revive watch time", "Promote an offer", "Test a new niche angle"],
+    },
+    {
+        "key": "audience",
+        "question": "Who is the primary audience segment for this sprint?",
+        "helper": "Describe the persona or viewer slice you must resonate with.",
+        "type": "text",
+    },
+    {
+        "key": "format",
+        "question": "Which format needs the extra push?",
+        "helper": "Guide the mix toward shorts, deep dives, lives, or a blend.",
+        "type": "select",
+        "options": ["Short-form/Shorts", "Long-form breakdowns", "Live/community streams", "Mix of both"],
+    },
+    {
+        "key": "launch",
+        "question": "Any launches, collabs, or timely hooks coming up?",
+        "helper": "Mention product drops, sponsorships, trending news, or collaborations in play.",
+        "type": "text",
+    },
+    {
+        "key": "constraints",
+        "question": "Any constraints or notes the AI must respect?",
+        "helper": "Share editing bandwidth, topics to avoid, or guardrails the plan must follow.",
+        "type": "text",
+    },
+]
+
+
+@router.get("/brief/questions", response_model=RoadmapBriefQuestionList)
+def get_brief_questions():
+    return {"questions": BRIEF_QUESTIONS}
 
 
 @router.post("/generate", response_model=RoadmapOut, status_code=status.HTTP_201_CREATED)
@@ -22,61 +67,21 @@ async def generate_roadmap(
     if not channel:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
 
-    onboarding: OnboardingProfile | None = user.onboarding
-    onboarding_dict = (
-        {
-            "strengths": onboarding.strengths,
-            "weaknesses": onboarding.weaknesses,
-            "interests": onboarding.interests,
-        }
-        if onboarding
-        else None
-    )
+    return await _generate_and_store_roadmap(channel, user, db, body.focus_note)
 
-    channel_dict = {
-        "channel_name": channel.channel_name,
-        "niche": channel.niche,
-        "description": channel.description,
-        "recent_video_titles": channel.recent_video_titles,
-        "analytics": channel.analytics,
-        "analysis": channel.analysis,
-    }
 
-    ai_result = await generate_weekly_roadmap(channel_dict, onboarding_dict, focus_note=body.focus_note)
+@router.post("/brief/generate", response_model=RoadmapOut, status_code=status.HTTP_201_CREATED)
+async def generate_roadmap_with_brief(
+    body: RoadmapBriefGenerateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    channel = db.query(Channel).filter(Channel.id == body.channel_id, Channel.user_id == user.id).first()
+    if not channel:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
 
-    week_start = dt.datetime.now(dt.timezone.utc)
-    week_end = week_start + dt.timedelta(days=6)
-
-    roadmap = Roadmap(
-        channel_id=channel.id,
-        week_start=week_start,
-        week_end=week_end,
-        trending_topics=ai_result.get("trending_topics", []),
-        summary=ai_result.get("summary"),
-    )
-    db.add(roadmap)
-    db.flush()  # get roadmap.id before creating child rows
-
-    for i, day in enumerate(ai_result.get("days", [])):
-        db.add(
-            VideoIdea(
-                roadmap_id=roadmap.id,
-                day_index=i,
-                day_label=day.get("day_label", f"Day {i + 1}"),
-                video_type=day.get("video_type", "short"),
-                title=day.get("title", ""),
-                description=day.get("description", ""),
-                thumbnail_prompt=day.get("thumbnail_prompt", ""),
-                caption=day.get("caption", ""),
-                hashtags=day.get("hashtags", []),
-                posting_time=day.get("posting_time", ""),
-                trending_topic_used=day.get("trending_topic_used"),
-            )
-        )
-
-    db.commit()
-    db.refresh(roadmap)
-    return roadmap
+    focus_note = _answers_to_focus_note(body.answers)
+    return await _generate_and_store_roadmap(channel, user, db, focus_note)
 
 
 @router.get("/channel/{channel_id}", response_model=list[RoadmapOut])
@@ -103,3 +108,79 @@ def get_roadmap(roadmap_id: int, user: User = Depends(get_current_user), db: Ses
     if not roadmap:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Roadmap not found")
     return roadmap
+
+
+async def _generate_and_store_roadmap(
+    channel: Channel,
+    user: User,
+    db: Session,
+    focus_note: str | None,
+) -> Roadmap:
+    onboarding: OnboardingProfile | None = user.onboarding
+    onboarding_dict = (
+        {
+            "strengths": onboarding.strengths,
+            "weaknesses": onboarding.weaknesses,
+            "interests": onboarding.interests,
+        }
+        if onboarding
+        else None
+    )
+
+    channel_dict = {
+        "channel_name": channel.channel_name,
+        "niche": channel.niche,
+        "description": channel.description,
+        "recent_video_titles": channel.recent_video_titles,
+        "analytics": channel.analytics,
+        "analysis": channel.analysis,
+    }
+
+    ai_result = await generate_weekly_roadmap(channel_dict, onboarding_dict, focus_note=focus_note)
+
+    week_start = dt.datetime.now(dt.timezone.utc)
+    week_end = week_start + dt.timedelta(days=6)
+
+    roadmap = Roadmap(
+        channel_id=channel.id,
+        week_start=week_start,
+        week_end=week_end,
+        trending_topics=ai_result.get("trending_topics", []),
+        summary=ai_result.get("summary"),
+    )
+    db.add(roadmap)
+    db.flush()
+
+    for i, day in enumerate(ai_result.get("days", [])):
+        db.add(
+            VideoIdea(
+                roadmap_id=roadmap.id,
+                day_index=i,
+                day_label=day.get("day_label", f"Day {i + 1}"),
+                video_type=day.get("video_type", "short"),
+                title=day.get("title", ""),
+                description=day.get("description", ""),
+                thumbnail_prompt=day.get("thumbnail_prompt", ""),
+                caption=day.get("caption", ""),
+                hashtags=day.get("hashtags", []),
+                posting_time=day.get("posting_time", ""),
+                trending_topic_used=day.get("trending_topic_used"),
+            )
+        )
+
+    db.commit()
+    db.refresh(roadmap)
+    return roadmap
+
+
+def _answers_to_focus_note(answers: dict[str, str] | None) -> str | None:
+    if not answers:
+        return None
+    lines: list[str] = []
+    for question in BRIEF_QUESTIONS:
+        raw = answers.get(question["key"])
+        if raw:
+            cleaned = raw.strip()
+            if cleaned:
+                lines.append(f"{question['question']} {cleaned}")
+    return " | ".join(lines) if lines else None

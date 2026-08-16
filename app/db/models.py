@@ -1,7 +1,7 @@
 import datetime as dt
 
 from sqlalchemy import (
-    JSON, Boolean, DateTime, ForeignKey, Integer, String, Text,
+    JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -152,3 +152,21 @@ class LessonProgress(Base):
     lesson_id: Mapped[str] = mapped_column(String(64))
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LessonVideoCache(Base):
+    """Stores the per-channel auto-curated YouTube lesson picks so we
+    only hit the search APIs once per day per user."""
+
+    __tablename__ = "lesson_video_cache"
+    __table_args__ = (
+        UniqueConstraint("channel_id", "fetched_for_date", name="uq_lesson_video_cache_channel_day"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"), index=True)
+    fetched_for_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    need_tags: Mapped[list] = mapped_column(JSON, default=list)
+    videos_by_tag: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

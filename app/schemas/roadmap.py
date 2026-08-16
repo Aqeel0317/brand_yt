@@ -85,3 +85,21 @@ class LessonProgressOut(BaseModel):
 class LessonProgressUpdateRequest(BaseModel):
     lesson_id: str
     completed: bool = True
+
+
+class LessonVideoEntry(BaseModel):
+    title: str
+    watch_url: str
+    video_id: str | None = None
+    channel_title: str | None = None
+    description: str | None = None
+    duration: str | None = None
+    published_at: str | None = None
+    thumbnail_url: str | None = None
+
+
+class LessonVideoRecommendationsOut(BaseModel):
+    fetched_for_date: dt.date
+    need_tags: list[str]
+    videos_by_tag: dict[str, list[LessonVideoEntry]]
+    refreshed_at: dt.datetime

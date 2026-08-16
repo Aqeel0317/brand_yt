@@ -5,12 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import Channel, OnboardingProfile, Roadmap, User, VideoIdea
+from app.db.models import Channel, MissedDayJustification, OnboardingProfile, Roadmap, User, VideoIdea
 from app.schemas.roadmap import (
+    JustifyMissedDayRequest,
+    JustifyMissedDayResponse,
     RoadmapBriefGenerateRequest,
     RoadmapBriefQuestionList,
     RoadmapGenerateRequest,
     RoadmapOut,
+    VideoIdeaOut,
+    VideoIdeaUploadRequest,
 )
 from app.services.roadmap_generator import generate_weekly_roadmap
 
@@ -108,6 +112,88 @@ def get_roadmap(roadmap_id: int, user: User = Depends(get_current_user), db: Ses
     if not roadmap:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Roadmap not found")
     return roadmap
+
+
+@router.post("/{roadmap_id}/ideas/{idea_id}/upload", response_model=VideoIdeaOut)
+def mark_idea_uploaded(
+    roadmap_id: int,
+    idea_id: int,
+    body: VideoIdeaUploadRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mark (or unmark) a roadmap day as uploaded. This is what clears the
+    'you missed a day' flag on the dashboard once the user actually posts,
+    without needing a justification."""
+    idea = (
+        db.query(VideoIdea)
+        .join(Roadmap, VideoIdea.roadmap_id == Roadmap.id)
+        .join(Channel, Roadmap.channel_id == Channel.id)
+        .filter(VideoIdea.id == idea_id, Roadmap.id == roadmap_id, Channel.user_id == user.id)
+        .first()
+    )
+    if not idea:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video idea not found")
+
+    idea.is_uploaded = body.is_uploaded
+    idea.uploaded_at = dt.datetime.now(dt.timezone.utc) if body.is_uploaded else None
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+@router.post("/{roadmap_id}/ideas/{idea_id}/justify", response_model=JustifyMissedDayResponse)
+async def justify_missed_day(
+    roadmap_id: int,
+    idea_id: int,
+    body: JustifyMissedDayRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record why a scheduled video was missed, then regenerate the
+    roadmap with that context so the plan adapts (push the day back,
+    lighten the week, swap format, etc.) instead of just nagging."""
+    idea = (
+        db.query(VideoIdea)
+        .join(Roadmap, VideoIdea.roadmap_id == Roadmap.id)
+        .join(Channel, Roadmap.channel_id == Channel.id)
+        .filter(VideoIdea.id == idea_id, Roadmap.id == roadmap_id, Channel.user_id == user.id)
+        .first()
+    )
+    if not idea:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video idea not found")
+
+    channel = db.query(Channel).filter(Channel.id == idea.roadmap.channel_id).first()
+    if not channel:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
+
+    reason = body.reason.strip()
+    if not reason:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Reason cannot be empty")
+
+    focus_note = (
+        f'The user missed the scheduled video "{idea.title}" ({idea.day_label}) '
+        f'and gave this reason: "{reason}". Adjust the remaining plan to account '
+        f"for this — push work back, lighten the load, or swap format as needed."
+    )
+
+    new_roadmap = await _generate_and_store_roadmap(channel, user, db, focus_note)
+
+    justification = MissedDayJustification(
+        channel_id=channel.id,
+        video_idea_id=idea.id,
+        day_label=idea.day_label,
+        video_title=idea.title,
+        reason=reason,
+        resulting_roadmap_id=new_roadmap.id,
+    )
+    db.add(justification)
+    db.commit()
+
+    return JustifyMissedDayResponse(
+        roadmap=new_roadmap,
+        message="Roadmap adjusted based on your update.",
+    )
 
 
 async def _generate_and_store_roadmap(

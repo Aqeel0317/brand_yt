@@ -65,6 +65,10 @@ startup and creates all tables in Postgres the same way it does in SQLite.
 | Roadmaps | `POST /api/roadmaps/generate` | `{channel_id}` → 7-day plan (DDG trends + GPT-4.1-mini) |
 | Roadmaps | `GET /api/roadmaps/channel/{channel_id}` | history for a channel |
 | Roadmaps | `GET /api/roadmaps/{id}` | single roadmap with all 7 video ideas |
+| Roadmaps | `POST /api/roadmaps/{roadmap_id}/ideas/{idea_id}/upload` | `{is_uploaded}` → mark/unmark a day as uploaded, clears the "missed day" flag |
+| Roadmaps | `POST /api/roadmaps/{roadmap_id}/ideas/{idea_id}/justify` | `{reason}` → records why a day was missed and regenerates the roadmap around it |
+| Lessons | `GET /api/channels/{channel_id}/lessons` | per-channel warm-up lesson completion state |
+| Lessons | `POST /api/channels/{channel_id}/lessons` | `{lesson_id, completed}` → mark a warm-up lesson done/undone |
 
 All routes except `/api/auth/register`, `/api/auth/login`, and
 `/api/health` require `Authorization: Bearer <token>`.
@@ -128,6 +132,19 @@ this backend's base URL, store the JWT from `/api/auth/login` or
 every subsequent call. Register a new tool entry the same way the other
 tools in that project are wired up (see `themeConfig.ts` / `src/tools` in
 `tools.zip`), using the endpoints listed above.
+
+## Schema changes in this version
+
+This version adds `is_uploaded` / `uploaded_at` to `video_ideas`, plus two
+new tables: `missed_day_justifications` and `lesson_progress`. Since
+`Base.metadata.create_all()` only creates **missing** tables/columns and
+never `ALTER`s existing ones, if you already have a deployed database:
+
+- **SQLite (local dev):** easiest is to delete the `.db` file and let it
+  recreate, or run a quick `ALTER TABLE video_ideas ADD COLUMN
+  is_uploaded BOOLEAN DEFAULT 0` / `ADD COLUMN uploaded_at DATETIME`.
+- **Postgres (prod):** run the equivalent `ALTER TABLE` statements, or
+  switch to Alembic migrations going forward.
 
 ## Deploying to Azure App Service
 

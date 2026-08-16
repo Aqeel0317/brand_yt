@@ -39,6 +39,8 @@ class VideoIdeaOut(BaseModel):
     hashtags: list[str]
     posting_time: str
     trending_topic_used: str | None
+    is_uploaded: bool = False
+    uploaded_at: dt.datetime | None = None
 
     class Config:
         from_attributes = True
@@ -56,3 +58,30 @@ class RoadmapOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class VideoIdeaUploadRequest(BaseModel):
+    is_uploaded: bool = True
+
+
+class JustifyMissedDayRequest(BaseModel):
+    reason: str
+
+
+class JustifyMissedDayResponse(BaseModel):
+    roadmap: RoadmapOut
+    message: str
+
+
+class LessonProgressOut(BaseModel):
+    lesson_id: str
+    completed: bool
+    completed_at: dt.datetime | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class LessonProgressUpdateRequest(BaseModel):
+    lesson_id: str
+    completed: bool = True

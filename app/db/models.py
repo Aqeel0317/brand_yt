@@ -115,5 +115,40 @@ class VideoIdea(Base):
     hashtags: Mapped[list] = mapped_column(JSON, default=list)
     posting_time: Mapped[str] = mapped_column(String(64))
     trending_topic_used: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_uploaded: Mapped[bool] = mapped_column(Boolean, default=False)
+    uploaded_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     roadmap: Mapped["Roadmap"] = relationship(back_populates="video_ideas")
+
+
+class MissedDayJustification(Base):
+    """Audit trail of why a scheduled video was missed, and how the AI
+    was told to adjust the roadmap in response. Powers the dashboard's
+    'you missed a day' chat flow."""
+
+    __tablename__ = "missed_day_justifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"), index=True)
+    video_idea_id: Mapped[int] = mapped_column(ForeignKey("video_ideas.id"), index=True)
+
+    day_label: Mapped[str] = mapped_column(String(20))
+    video_title: Mapped[str] = mapped_column(String(255))
+    reason: Mapped[str] = mapped_column(Text)
+    resulting_roadmap_id: Mapped[int | None] = mapped_column(ForeignKey("roadmaps.id"), nullable=True)
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LessonProgress(Base):
+    """Per-channel completion state for the new-channel warm-up learning
+    plan, so it survives across devices instead of living only in
+    localStorage."""
+
+    __tablename__ = "lesson_progress"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"), index=True)
+    lesson_id: Mapped[str] = mapped_column(String(64))
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

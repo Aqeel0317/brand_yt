@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     DDG_MAX_RESULTS: int = 8
     DDG_REGION: str = "wt-wt"
 
+    # ── YouTube Data API ──────────────────────────────────────────────
+    YOUTUBE_API_KEY: str = ""
+
     # ── App behavior ────────────────────────────────────────────────────
     ROADMAP_DAYS: int = 7
     CHANNEL_FETCH_TIMEOUT_SECONDS: float = 15.0

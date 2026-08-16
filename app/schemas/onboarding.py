@@ -11,6 +11,9 @@ class Question(BaseModel):
     question: str
     type: str  # "single" | "multi" | "text"
     options: list[QuestionOption] = []
+    helper: str | None = None
+    audience: list[str] = Field(default_factory=list)
+    priority: int = 0
 
 
 class QuestionsResponse(BaseModel):

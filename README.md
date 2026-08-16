@@ -16,9 +16,10 @@ search.
   `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT`).
 - **Trending topics:** DuckDuckGo search (`ddgs` package) — no API key
   required.
-- **Channel analysis:** scrapes the public YouTube "About" page + RSS
-  feed for channel name, description, subscriber count, and recent video
-  titles — no YouTube Data API key required.
+- **Channel analysis:** uses the official YouTube Data API when
+  `YOUTUBE_API_KEY` is set (accurate channel + per-video stats) and
+  falls back to the legacy About-page/RSS scrape if you prefer a
+  keyless setup.
 
 ## Quick start (local, SQLite)
 
@@ -26,7 +27,7 @@ search.
 python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env and add your AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_API_KEY
+# Edit .env and add your AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_API_KEY + YOUTUBE_API_KEY
 uvicorn app.main:app --reload
 ```
 
@@ -68,20 +69,27 @@ startup and creates all tables in Postgres the same way it does in SQLite.
 All routes except `/api/auth/register`, `/api/auth/login`, and
 `/api/health` require `Authorization: Bearer <token>`.
 
-## Real channel analytics (no YouTube API key needed)
+## Real channel analytics (YouTube Data API preferred)
 
-`POST /api/channels` and `POST /api/channels/{id}/refresh` pull the channel's
-public RSS feed (`youtube.com/feeds/videos.xml`), which includes **real
-per-video view counts and star-rating data** for the ~15 most recent
-uploads — no YouTube Data API key required. `app/services/channel_analytics.py`
-turns that into:
+`POST /api/channels` and `POST /api/channels/{id}/refresh` call the
+official YouTube Data API v3 whenever `YOUTUBE_API_KEY` is set, so the
+backend stores **exact subscriber counts and per-video view numbers**
+for the latest uploads (pulled from the channel's uploads playlist).
+This data is then fed into `app/services/channel_analytics.py`, which
+turns those stats into:
 
 - `avg_views` / `median_views`
 - `best_performing_video` / `worst_performing_video`
 - `view_trend` (rising / declining / stable) with `%` change
 - `avg_days_between_uploads` and `upload_cadence` (consistent / inconsistent)
 - `days_since_last_upload`
-- `avg_engagement_signal` (rating-count based, relative to the channel's own history)
+- `avg_engagement_signal` (like-count proxy, relative to the channel's own history)
+
+If you skip the API key, the service automatically falls back to the
+existing About-page + RSS scrape. That still returns titles and publish
+dates (and legacy feeds that expose views), but YouTube has been phasing
+view counts out of the public RSS feed, so setting `YOUTUBE_API_KEY`
+is strongly recommended for accurate analytics.
 
 GPT-4.1-mini is then given these real numbers (not just titles) and returns:
 

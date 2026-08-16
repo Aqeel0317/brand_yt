@@ -76,6 +76,12 @@ class Channel(Base):
     roadmaps: Mapped[list["Roadmap"]] = relationship(
         back_populates="channel", cascade="all, delete-orphan"
     )
+    lesson_progress: Mapped[list["LessonProgress"]] = relationship(
+        back_populates="channel", cascade="all, delete-orphan"
+    )
+    lesson_video_cache: Mapped[list["LessonVideoCache"]] = relationship(
+        back_populates="channel", cascade="all, delete-orphan"
+    )
 
 
 class Roadmap(Base):
@@ -219,6 +225,8 @@ class LessonProgress(Base):
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    channel: Mapped["Channel"] = relationship(back_populates="lesson_progress")
+
 
 class LessonVideoCache(Base):
     """Stores the per-channel auto-curated YouTube lesson picks so we
@@ -236,3 +244,5 @@ class LessonVideoCache(Base):
     videos_by_tag: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    channel: Mapped["Channel"] = relationship(back_populates="lesson_video_cache")

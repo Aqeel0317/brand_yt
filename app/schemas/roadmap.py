@@ -41,6 +41,8 @@ class VideoIdeaOut(BaseModel):
     trending_topic_used: str | None
     is_uploaded: bool = False
     uploaded_at: dt.datetime | None = None
+    script: str | None = None
+    script_generated_at: dt.datetime | None = None
 
     class Config:
         from_attributes = True

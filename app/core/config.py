@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # ── YouTube Data API ──────────────────────────────────────────────
     YOUTUBE_API_KEY: str = ""
 
+    # ── Push notifications (Firebase Cloud Messaging) ──────────────────
+    # Legacy FCM server key. If unset, sends are logged/skipped instead of
+    # failing, so local dev works without it.
+    FCM_SERVER_KEY: str = ""
+    REMINDER_SWEEP_INTERVAL_MINUTES: int = 15
+
     # ── App behavior ────────────────────────────────────────────────────
     ROADMAP_DAYS: int = 7
     CHANNEL_FETCH_TIMEOUT_SECONDS: float = 15.0

@@ -117,6 +117,8 @@ class VideoIdea(Base):
     trending_topic_used: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_uploaded: Mapped[bool] = mapped_column(Boolean, default=False)
     uploaded_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    script: Mapped[str | None] = mapped_column(Text, nullable=True)  # full script/outline, generated on demand
+    script_generated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     roadmap: Mapped["Roadmap"] = relationship(back_populates="video_ideas")
 
@@ -138,6 +140,70 @@ class MissedDayJustification(Base):
     resulting_roadmap_id: Mapped[int | None] = mapped_column(ForeignKey("roadmaps.id"), nullable=True)
 
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Competitor(Base):
+    """A competitor channel the user is tracking against one of their own
+    channels, so the dashboard can show side-by-side benchmarks (upload
+    cadence, avg views, subscriber gap, etc.)."""
+
+    __tablename__ = "competitors"
+    __table_args__ = (
+        UniqueConstraint("channel_id", "competitor_channel_url", name="uq_competitor_per_channel"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"), index=True)  # the user's own channel
+
+    competitor_channel_url: Mapped[str] = mapped_column(String(500))
+    competitor_channel_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    competitor_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    subscriber_count: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recent_videos: Mapped[list] = mapped_column(JSON, default=list)
+    analytics: Mapped[dict] = mapped_column(JSON, default=dict)  # same shape as channel_analytics output
+
+    benchmark: Mapped[dict] = mapped_column(JSON, default=dict)  # computed gap + AI takeaways vs the user's channel
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DeviceToken(Base):
+    """A registered push-notification token (FCM/APNs) for a user's
+    device, plus their reminder preferences, so a scheduled job can send
+    'time to post' / 'you're about to miss a day' pushes."""
+
+    __tablename__ = "device_tokens"
+    __table_args__ = (
+        UniqueConstraint("token", name="uq_device_token"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    token: Mapped[str] = mapped_column(String(512))
+    platform: Mapped[str] = mapped_column(String(20), default="web")  # "ios" | "android" | "web"
+    reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    reminder_lead_minutes: Mapped[int] = mapped_column(Integer, default=60)  # notify N mins before posting_time
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class NotificationLog(Base):
+    """Audit trail of sent reminders, so we never double-send for the
+    same video idea + token."""
+
+    __tablename__ = "notification_log"
+    __table_args__ = (
+        UniqueConstraint("device_token_id", "video_idea_id", "kind", name="uq_notification_once"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_token_id: Mapped[int] = mapped_column(ForeignKey("device_tokens.id"), index=True)
+    video_idea_id: Mapped[int] = mapped_column(ForeignKey("video_ideas.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # "upload_reminder" | "missed_day_nudge"
+    sent_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LessonProgress(Base):

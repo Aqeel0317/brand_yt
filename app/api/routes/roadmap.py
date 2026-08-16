@@ -17,6 +17,7 @@ from app.schemas.roadmap import (
     VideoIdeaUploadRequest,
 )
 from app.services.roadmap_generator import generate_weekly_roadmap
+from app.services.script_generator import format_script_as_text, generate_script
 
 router = APIRouter(prefix="/api/roadmaps", tags=["roadmaps"])
 
@@ -137,6 +138,43 @@ def mark_idea_uploaded(
 
     idea.is_uploaded = body.is_uploaded
     idea.uploaded_at = dt.datetime.now(dt.timezone.utc) if body.is_uploaded else None
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+@router.post("/{roadmap_id}/ideas/{idea_id}/script", response_model=VideoIdeaOut)
+async def generate_idea_script(
+    roadmap_id: int,
+    idea_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generates (or regenerates) a full script/outline for one video idea,
+    on demand — kept as a separate call from roadmap generation so it only
+    costs an AI call when the user actually wants to film that day."""
+    idea = (
+        db.query(VideoIdea)
+        .join(Roadmap, VideoIdea.roadmap_id == Roadmap.id)
+        .join(Channel, Roadmap.channel_id == Channel.id)
+        .filter(VideoIdea.id == idea_id, Roadmap.id == roadmap_id, Channel.user_id == user.id)
+        .first()
+    )
+    if not idea:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video idea not found")
+
+    idea_dict = {
+        "title": idea.title,
+        "description": idea.description,
+        "video_type": idea.video_type,
+        "thumbnail_prompt": idea.thumbnail_prompt,
+        "caption": idea.caption,
+        "trending_topic_used": idea.trending_topic_used,
+    }
+    script = await generate_script(idea_dict)
+
+    idea.script = format_script_as_text(script)
+    idea.script_generated_at = dt.datetime.now(dt.timezone.utc)
     db.commit()
     db.refresh(idea)
     return idea

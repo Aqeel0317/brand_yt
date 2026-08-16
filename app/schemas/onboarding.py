@@ -15,9 +15,23 @@ class Question(BaseModel):
     audience: list[str] = Field(default_factory=list)
     priority: int = 0
 
+    # --- Branching (makes this a real decision-tree chatbot) ---
+    # For "single" questions: maps the chosen option value -> the key of
+    # the question that should be asked next. Falls back to `next_default`
+    # if the chosen value isn't in the map.
+    next_map: dict[str, str] = Field(default_factory=dict)
+    # Used for "multi"/"text" questions, and as the fallback for "single"
+    # questions. `None` (absent) means "submit the onboarding answers now".
+    next_default: str | None = None
+
 
 class QuestionsResponse(BaseModel):
     questions: list[Question]
+
+
+class NextQuestionResponse(BaseModel):
+    # `None` signals "the tree ends here, submit the answers now".
+    question: Question | None = None
 
 
 class OnboardingSubmitRequest(BaseModel):

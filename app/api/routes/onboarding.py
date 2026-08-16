@@ -5,15 +5,20 @@ from app.api.deps import get_current_user
 from app.db.database import get_db
 from app.db.models import OnboardingProfile, User
 from app.schemas.onboarding import (
-    OnboardingResult, OnboardingSubmitRequest, Question, QuestionOption, QuestionsResponse,
+    NextQuestionResponse, OnboardingResult, OnboardingSubmitRequest, Question, QuestionOption,
+    QuestionsResponse,
 )
 from app.services.niche_suggester import generate_niche_suggestions
 
 router = APIRouter(prefix="/api/onboarding", tags=["onboarding"])
 
 
-# Static quiz definition. The frontend renders these in order; answers come
-# back as {question_key: answer} in OnboardingSubmitRequest.
+# Decision-tree quiz definition. Unlike a flat questionnaire, each answer
+# determines exactly which question comes next (`next_map` / `next_default`),
+# so two people never see the same conversation unless they actually gave
+# the same answers. The frontend just follows the graph — it does no
+# next-question guessing of its own. A question with no resolvable "next"
+# ends the chat and triggers submission.
 _QUESTIONS: list[Question] = [
     Question(
         key="experience_level",
@@ -27,6 +32,20 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="have_channel_small", label="I have a channel, under 1,000 subs"),
             QuestionOption(value="have_channel_growing", label="I have a channel, 1,000+ subs and growing"),
         ],
+        next_map={
+            "brand_new": "camera_setup_confidence",
+            "have_channel_small": "growth_bottleneck",
+            "have_channel_growing": "growth_bottleneck",
+        },
+    ),
+    Question(
+        key="camera_setup_confidence",
+        question="Describe your current camera + mic situation.",
+        helper="Even a sentence lets us recommend the right gear tutorials.",
+        type="text",
+        audience=["new_creator"],
+        priority=45,
+        next_default="goal",
     ),
     Question(
         key="goal",
@@ -41,6 +60,23 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="creative_outlet", label="Creative outlet / fun"),
             QuestionOption(value="community", label="Build a community"),
         ],
+        next_default="interests",
+    ),
+    Question(
+        key="growth_bottleneck",
+        question="What metric stresses you out the most right now?",
+        helper="Helps us tune the roadmap for retention, CTR, or monetization.",
+        type="single",
+        audience=["growing_creator"],
+        priority=50,
+        options=[
+            QuestionOption(value="views", label="Views / impressions"),
+            QuestionOption(value="retention", label="Audience retention"),
+            QuestionOption(value="ctr", label="Click-through rate"),
+            QuestionOption(value="subs", label="Subscriber growth"),
+            QuestionOption(value="revenue", label="Revenue / monetization"),
+        ],
+        next_default="goal",
     ),
     Question(
         key="interests",
@@ -61,6 +97,7 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="travel", label="Travel"),
             QuestionOption(value="business", label="Business & entrepreneurship"),
         ],
+        next_default="content_struggles",
     ),
     Question(
         key="content_struggles",
@@ -78,6 +115,7 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="ideas", label="Fresh idea flow"),
             QuestionOption(value="tech_setup", label="Camera/mic setup"),
         ],
+        next_default="on_camera_comfort",
     ),
     Question(
         key="on_camera_comfort",
@@ -91,6 +129,19 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="somewhat", label="I'm warming up to it"),
             QuestionOption(value="prefer_faceless", label="Prefer faceless / voiceover"),
         ],
+        next_map={
+            "somewhat": "speaking_edge",
+        },
+        next_default="content_skills",
+    ),
+    Question(
+        key="speaking_edge",
+        question="What makes speaking on camera feel awkward right now?",
+        helper="We can queue rehearsals or improv drills specifically for that.",
+        type="text",
+        audience=["new_creator"],
+        priority=40,
+        next_default="content_skills",
     ),
     Question(
         key="content_skills",
@@ -109,6 +160,7 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="humor", label="Humor"),
             QuestionOption(value="technical", label="Deep subject expertise"),
         ],
+        next_default="time_availability",
     ),
     Question(
         key="time_availability",
@@ -123,6 +175,7 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="5_10h", label="5–10 hours"),
             QuestionOption(value="10h_plus", label="10+ hours"),
         ],
+        next_default="video_length_preference",
     ),
     Question(
         key="video_length_preference",
@@ -136,30 +189,7 @@ _QUESTIONS: list[Question] = [
             QuestionOption(value="long", label="Long-form"),
             QuestionOption(value="mix", label="Mix of both"),
         ],
-    ),
-    Question(
-        key="camera_setup_confidence",
-        question="Describe your current camera + mic situation.",
-        helper="Even a sentence lets us recommend the right gear tutorials.",
-        type="text",
-        audience=["new_creator"],
-        priority=45,
-    ),
-    Question(
-        key="speaking_edge",
-        question="What makes speaking on camera feel awkward right now?",
-        helper="We can queue rehearsals or improv drills specifically for that.",
-        type="text",
-        audience=["new_creator"],
-        priority=40,
-    ),
-    Question(
-        key="growth_bottleneck",
-        question="If you already post, what metric stresses you out the most?",
-        helper="Helps us tune the roadmap for retention, CTR, or monetization.",
-        type="text",
-        audience=["growing_creator"],
-        priority=50,
+        next_default="audience_avatar",
     ),
     Question(
         key="audience_avatar",
@@ -168,13 +198,48 @@ _QUESTIONS: list[Question] = [
         type="text",
         audience=["core"],
         priority=35,
+        # No next_default -> this is a leaf node; answering it submits the quiz.
     ),
 ]
+
+_QUESTIONS_BY_KEY: dict[str, Question] = {q.key: q for q in _QUESTIONS}
+_ROOT_KEY = "experience_level"
+
+
+def _resolve_next_key(question: Question, answer) -> str | None:
+    """Pure branching logic: given the question that was just answered and
+    the answer given, return the key of the next question (or None to end
+    the chat). Single-select questions can route differently per option;
+    everything else falls back to next_default."""
+    if question.type == "single" and isinstance(answer, str) and answer in question.next_map:
+        return question.next_map[answer]
+    return question.next_default
 
 
 @router.get("/questions", response_model=QuestionsResponse)
 def get_questions():
     return QuestionsResponse(questions=_QUESTIONS)
+
+
+@router.get("/next", response_model=NextQuestionResponse)
+def get_next_question(after: str | None = None, answer: str | None = None):
+    """Resolve the next question in the decision tree.
+
+    - `after` omitted -> returns the root question.
+    - `after=<key>&answer=<value>` -> returns whatever that question's
+      branch says comes next (or `question: null` if the tree ends here).
+    """
+    if after is None:
+        return NextQuestionResponse(question=_QUESTIONS_BY_KEY.get(_ROOT_KEY))
+
+    current = _QUESTIONS_BY_KEY.get(after)
+    if current is None:
+        return NextQuestionResponse(question=_QUESTIONS_BY_KEY.get(_ROOT_KEY))
+
+    next_key = _resolve_next_key(current, answer)
+    if next_key is None:
+        return NextQuestionResponse(question=None)
+    return NextQuestionResponse(question=_QUESTIONS_BY_KEY.get(next_key))
 
 
 @router.post("/submit", response_model=OnboardingResult)

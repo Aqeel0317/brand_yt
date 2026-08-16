@@ -232,4 +232,3 @@ def _extract_video_id(url: str | None) -> str | None:
     if parsed.path.startswith("/embed/"):
         return parsed.path.split("/embed/")[-1]
     return None
-*** End of File

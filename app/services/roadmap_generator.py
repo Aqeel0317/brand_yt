@@ -140,3 +140,6 @@ async def generate_weekly_roadmap(channel: dict, onboarding: dict | None, focus_
     except (json.JSONDecodeError, AssertionError, KeyError) as e:
         logger.warning("AI returned unexpected roadmap shape, falling back: %s", e)
         return _fallback_roadmap(niche, trending)
+    except Exception:
+        logger.exception("Unexpected roadmap generation failure; using fallback plan")
+        return _fallback_roadmap(niche, trending)

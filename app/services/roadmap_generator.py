@@ -40,6 +40,10 @@ Also return a 2-3 sentence "summary" of the week's overall strategy and a "trend
 array of the 5-8 most relevant current trending topics you identified from the search results \
 (short phrases).
 
+If the payload includes "creator_requested_topics", make sure those user-supplied topics are \
+deliberately incorporated and clearly referenced in the roadmap (pair them with live trends or \
+give them their own day) unless they conflict with constraints."""
+
 Respond ONLY with a JSON object of this exact shape:
 {
   "summary": "string",
@@ -89,7 +93,12 @@ def _fallback_roadmap(niche: str, trending: list[dict]) -> dict:
     }
 
 
-async def generate_weekly_roadmap(channel: dict, onboarding: dict | None, focus_note: str | None = None) -> dict:
+async def generate_weekly_roadmap(
+    channel: dict,
+    onboarding: dict | None,
+    focus_note: str | None = None,
+    user_topics: list[str] | None = None,
+) -> dict:
     """channel: dict with channel_name/niche/description/recent_video_titles.
     onboarding: dict with strengths/weaknesses/interests (may be None).
     Returns the AI's structured roadmap dict (summary/trending_topics/days)."""
@@ -121,6 +130,7 @@ async def generate_weekly_roadmap(channel: dict, onboarding: dict | None, focus_
         "creator_weaknesses": (onboarding or {}).get("weaknesses", []),
         "creator_interests": (onboarding or {}).get("interests", []),
         "focus_note": focus_note,
+        "creator_requested_topics": user_topics or [],
         "live_search_results": search_context,
     }
 

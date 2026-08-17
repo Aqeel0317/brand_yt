@@ -49,6 +49,12 @@ BRIEF_QUESTIONS = [
         "type": "text",
     },
     {
+        "key": "user_topics",
+        "question": "Do you already have topics you want to cover next week?",
+        "helper": "List working titles or bullet points — the AI will weave them into the 7-day plan.",
+        "type": "text",
+    },
+    {
         "key": "constraints",
         "question": "Any constraints or notes the AI must respect?",
         "helper": "Share editing bandwidth, topics to avoid, or guardrails the plan must follow.",
@@ -85,8 +91,8 @@ async def generate_roadmap_with_brief(
     if not channel:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
 
-    focus_note = _answers_to_focus_note(body.answers)
-    return await _generate_and_store_roadmap(channel, user, db, focus_note)
+    focus_note, user_topics = _answers_to_focus_note_and_topics(body.answers)
+    return await _generate_and_store_roadmap(channel, user, db, focus_note, user_topics)
 
 
 @router.get("/channel/{channel_id}", response_model=list[RoadmapOut])
@@ -239,6 +245,7 @@ async def _generate_and_store_roadmap(
     user: User,
     db: Session,
     focus_note: str | None,
+    user_topics: list[str] | None = None,
 ) -> Roadmap:
     onboarding: OnboardingProfile | None = user.onboarding
     onboarding_dict = (
@@ -260,7 +267,12 @@ async def _generate_and_store_roadmap(
         "analysis": channel.analysis,
     }
 
-    ai_result = await generate_weekly_roadmap(channel_dict, onboarding_dict, focus_note=focus_note)
+    ai_result = await generate_weekly_roadmap(
+        channel_dict,
+        onboarding_dict,
+        focus_note=focus_note,
+        user_topics=user_topics,
+    )
 
     week_start = dt.datetime.now(dt.timezone.utc)
     week_end = week_start + dt.timedelta(days=6)
@@ -297,14 +309,42 @@ async def _generate_and_store_roadmap(
     return roadmap
 
 
-def _answers_to_focus_note(answers: dict[str, str] | None) -> str | None:
+def _answers_to_focus_note_and_topics(answers: dict[str, str] | None) -> tuple[str | None, list[str] | None]:
     if not answers:
-        return None
+        return None, None
+
     lines: list[str] = []
+    user_topics: list[str] = []
     for question in BRIEF_QUESTIONS:
         raw = answers.get(question["key"])
-        if raw:
-            cleaned = raw.strip()
-            if cleaned:
+        if not raw:
+            continue
+        cleaned = raw.strip()
+        if not cleaned:
+            continue
+
+        if question["key"] == "user_topics":
+            topics = _split_topics(cleaned)
+            if topics:
+                user_topics = topics
+                lines.append(
+                    "Creator-supplied next-week topics to prioritize: " + ", ".join(topics)
+                )
+            else:
                 lines.append(f"{question['question']} {cleaned}")
-    return " | ".join(lines) if lines else None
+            continue
+
+        lines.append(f"{question['question']} {cleaned}")
+
+    focus_note = " | ".join(lines) if lines else None
+    return focus_note, (user_topics or None)
+
+
+def _split_topics(raw: str) -> list[str]:
+    topics: list[str] = []
+    for segment in raw.replace('\n', ',').split(','):
+        cleaned = segment.replace('\u2022', '').strip()
+        cleaned = cleaned.lstrip('-*').strip()
+        if cleaned:
+            topics.append(cleaned)
+    return topics

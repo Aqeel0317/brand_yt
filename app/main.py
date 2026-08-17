@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, auth, channel, lessons, onboarding, roadmap
+from app.api.routes import admin, auth, channel, competitor, lessons, notifications, onboarding, roadmap
 from app.core.config import get_settings
 from app.db.database import Base, engine
 
@@ -49,6 +49,8 @@ def health():
 app.include_router(auth.router)
 app.include_router(onboarding.router)
 app.include_router(channel.router)
+app.include_router(competitor.router)
 app.include_router(roadmap.router)
 app.include_router(lessons.router)
+app.include_router(notifications.router)
 app.include_router(admin.router)

@@ -82,6 +82,9 @@ class Channel(Base):
     lesson_video_cache: Mapped[list["LessonVideoCache"]] = relationship(
         back_populates="channel", cascade="all, delete-orphan"
     )
+    missed_day_justifications: Mapped[list["MissedDayJustification"]] = relationship(
+        back_populates="channel", cascade="all, delete-orphan"
+    )
 
 
 class Roadmap(Base):
@@ -127,6 +130,9 @@ class VideoIdea(Base):
     script_generated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     roadmap: Mapped["Roadmap"] = relationship(back_populates="video_ideas")
+    missed_day_justifications: Mapped[list["MissedDayJustification"]] = relationship(
+        back_populates="video_idea", cascade="all, delete-orphan"
+    )
 
 
 class MissedDayJustification(Base):
@@ -146,6 +152,9 @@ class MissedDayJustification(Base):
     resulting_roadmap_id: Mapped[int | None] = mapped_column(ForeignKey("roadmaps.id"), nullable=True)
 
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    channel: Mapped["Channel"] = relationship(back_populates="missed_day_justifications")
+    video_idea: Mapped["VideoIdea"] = relationship(back_populates="missed_day_justifications")
 
 
 class Competitor(Base):

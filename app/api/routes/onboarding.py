@@ -37,7 +37,9 @@ _QUESTIONS: list[Question] = [
             "have_channel_small": "growth_bottleneck",
             "have_channel_growing": "growth_bottleneck",
             # If a user supplies a custom free-text answer, fall back to the
-        # general growth path instead of ending the chat prematurely.
+        },
+        # If a user supplies a custom free-text answer, follow the general
+        # growth path instead of ending the chat prematurely.
         next_default="growth_bottleneck",
     ),
     Question(

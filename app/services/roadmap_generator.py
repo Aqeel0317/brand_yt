@@ -42,27 +42,7 @@ array of the 5-8 most relevant current trending topics you identified from the s
 
 If the payload includes "creator_requested_topics", make sure those user-supplied topics are \
 deliberately incorporated and clearly referenced in the roadmap (pair them with live trends or \
-give them their own day) unless they conflict with constraints."""
-
-Respond ONLY with a JSON object of this exact shape:
-{
-  "summary": "string",
-  "trending_topics": ["string", ...],
-  "days": [
-    {
-      "day_label": "Monday",
-      "video_type": "short|long",
-      "title": "string",
-      "description": "string",
-      "thumbnail_prompt": "string",
-      "caption": "string",
-      "hashtags": ["string", ...],
-      "posting_time": "string",
-      "trending_topic_used": "string or null"
-    }
-  ]
-}
-The "days" array must have exactly 7 items, one per day of the week starting Monday."""
+give them their own day) unless they conflict with constraints.\n\nRespond ONLY with a JSON object of this exact shape:\n{\n  "summary": "string",\n  "trending_topics": ["string", ...],\n  "days": [\n    {\n      "day_label": "Monday",\n      "video_type": "short|long",\n      "title": "string",\n      "description": "string",\n      "thumbnail_prompt": "string",\n      "caption": "string",\n      "hashtags": ["string", ...],\n      "posting_time": "string",\n      "trending_topic_used": "string or null"\n    }\n  ]\n}\nThe "days" array must have exactly 7 items, one per day of the week starting Monday."""
 
 
 def _fallback_roadmap(niche: str, trending: list[dict]) -> dict:

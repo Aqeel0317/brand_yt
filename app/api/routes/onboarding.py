@@ -36,7 +36,6 @@ _QUESTIONS: list[Question] = [
             "brand_new": "camera_setup_confidence",
             "have_channel_small": "growth_bottleneck",
             "have_channel_growing": "growth_bottleneck",
-            # If a user supplies a custom free-text answer, fall back to the
         },
         # If a user supplies a custom free-text answer, follow the general
         # growth path instead of ending the chat prematurely.

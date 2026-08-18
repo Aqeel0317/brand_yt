@@ -1,3 +1,4 @@
+import asyncio
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -7,8 +8,16 @@ from app.api.deps import get_admin_guard
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.database import get_db
-from app.db.models import User
-from app.schemas.admin import AdminLoginRequest, AdminTokenResponse, AdminUserOut, AdminUsersResponse
+from app.db.models import DeviceToken, User, UserNotification
+from app.schemas.admin import (
+    AdminLoginRequest,
+    AdminNotificationCreateRequest,
+    AdminTokenResponse,
+    AdminUserOut,
+    AdminUsersResponse,
+)
+from app.schemas.notifications import UserNotificationOut
+from app.services.notification_dispatcher import deliver_to_device
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 settings = get_settings()
@@ -71,3 +80,49 @@ def delete_user(
     db.delete(user)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _dispatch_admin_notification(tokens: list[DeviceToken], title: str, body: str, notification_id: int) -> None:
+    if not tokens:
+        return
+    payload = {"type": "admin_notification", "notification_id": notification_id}
+    await asyncio.gather(*(deliver_to_device(token, title, body, payload) for token in tokens))
+
+
+@router.post(
+    "/users/{user_id}/notifications",
+    response_model=UserNotificationOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_custom_notification(
+    user_id: int,
+    body: AdminNotificationCreateRequest,
+    _: dict = Depends(get_admin_guard),
+    db: Session = Depends(get_db),
+) -> UserNotificationOut:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    notification = UserNotification(
+        user_id=user_id,
+        title=body.title.strip(),
+        body=body.body.strip(),
+        sent_by_admin=True,
+    )
+    db.add(notification)
+    db.commit()
+    db.refresh(notification)
+
+    if body.send_push:
+        tokens = (
+            db.query(DeviceToken)
+            .filter(DeviceToken.user_id == user_id, DeviceToken.reminders_enabled.is_(True))
+            .all()
+        )
+        if tokens:
+            asyncio.create_task(
+                _dispatch_admin_notification(tokens, notification.title, notification.body, notification.id)
+            )
+
+    return notification

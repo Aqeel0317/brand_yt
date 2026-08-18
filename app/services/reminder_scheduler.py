@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.db.database import SessionLocal
 from app.db.models import Channel, DeviceToken, NotificationLog, Roadmap, User, VideoIdea
-from app.services.push_notifications import build_missed_day_nudge, build_upload_reminder, send_push
+from app.services.notification_dispatcher import deliver_to_device
+from app.services.push_notifications import build_missed_day_nudge, build_upload_reminder
 
 logger = logging.getLogger("reminder_scheduler")
 
@@ -87,13 +88,13 @@ async def run_reminder_sweep() -> dict:
 
                 if target_dt - lead <= now < target_dt and not already_sent("upload_reminder"):
                     title, body = build_upload_reminder(idea.title, idea.posting_time)
-                    if await send_push(token.token, title, body, {"video_idea_id": str(idea.id)}):
+                    if await deliver_to_device(token, title, body, {"video_idea_id": str(idea.id)}):
                         db.add(NotificationLog(device_token_id=token.id, video_idea_id=idea.id, kind="upload_reminder"))
                         sent += 1
 
                 elif now >= target_dt + dt.timedelta(hours=6) and not already_sent("missed_day_nudge"):
                     title, body = build_missed_day_nudge(idea.title)
-                    if await send_push(token.token, title, body, {"video_idea_id": str(idea.id)}):
+                    if await deliver_to_device(token, title, body, {"video_idea_id": str(idea.id)}):
                         db.add(NotificationLog(device_token_id=token.id, video_idea_id=idea.id, kind="missed_day_nudge"))
                         sent += 1
 

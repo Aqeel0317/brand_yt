@@ -28,6 +28,9 @@ class User(Base):
     channels: Mapped[list["Channel"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    notifications: Mapped[list["UserNotification"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class OnboardingProfile(Base):
@@ -198,6 +201,8 @@ class DeviceToken(Base):
 
     token: Mapped[str] = mapped_column(String(512))
     platform: Mapped[str] = mapped_column(String(20), default="web")  # "ios" | "android" | "web"
+    delivery_provider: Mapped[str] = mapped_column(String(30), default="fcm")  # "fcm" | "expo" | "web_local"
+    delivery_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
     reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     reminder_lead_minutes: Mapped[int] = mapped_column(Integer, default=60)  # notify N mins before posting_time
 
@@ -219,6 +224,26 @@ class NotificationLog(Base):
     video_idea_id: Mapped[int] = mapped_column(ForeignKey("video_ideas.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))  # "upload_reminder" | "missed_day_nudge"
     sent_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserNotification(Base):
+    """Custom notifications drafted by admins or the system and delivered
+    to individual users. Powers the in-app inbox + push delivery."""
+
+    __tablename__ = "user_notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    title: Mapped[str] = mapped_column(String(180))
+    body: Mapped[str] = mapped_column(Text)
+    metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    sent_by_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="notifications")
 
 
 class LessonProgress(Base):

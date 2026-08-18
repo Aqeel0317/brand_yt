@@ -28,3 +28,9 @@ class AdminUserOut(BaseModel):
 class AdminUsersResponse(BaseModel):
     count: int
     users: list[AdminUserOut]
+
+
+class AdminNotificationCreateRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=180)
+    body: str = Field(min_length=5, max_length=2000)
+    send_push: bool = True

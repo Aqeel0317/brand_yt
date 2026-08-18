@@ -49,8 +49,8 @@ array of the 5-8 most relevant current trending topics you identified from the s
 (short phrases). When referencing launches, regulations, or seasonal hooks, align timing and language \
 to {_CURRENT_YEAR} so the plan never reads like an outdated guide.
 
-If the payload includes "creator_requested_topics", make sure those user-supplied topics are \
-deliberately incorporated and clearly referenced in the roadmap (pair them with live trends or \
+If the payload includes "creator_requested_topics", make sure those user-supplied topics are
+deliberately incorporated and clearly referenced in the roadmap (pair them with live trends or
 give them their own day) unless they conflict with constraints.\n\nRespond ONLY with a JSON object of this exact shape:\n{\n  "summary": "string",\n  "trending_topics": ["string", ...],\n  "days": [\n    {\n      "day_label": "Monday",\n      "video_type": "short|long",\n      "title": "string",\n      "description": "string",\n      "thumbnail_prompt": "string",\n      "caption": "string",\n      "hashtags": ["string", ...],\n      "posting_time": "string",\n      "trending_topic_used": "string or null"\n    }\n  ]\n}\nThe "days" array must have exactly 7 items, one per day of the week starting Monday."""
 
 

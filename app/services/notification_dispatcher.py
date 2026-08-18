@@ -21,4 +21,3 @@ async def deliver_to_device(token: DeviceToken, title: str, body: str, data: dic
         # so the UX can surface the notification feed without errors.
         return True
     return await send_push(token.token, title, body, data)
-*** End File

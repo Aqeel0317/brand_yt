@@ -40,4 +40,3 @@ async def send_expo_push(token: str, title: str, body: str, data: dict[str, Any]
     except httpx.HTTPError as exc:
         logger.error("Expo push send failed: %s", exc)
         return False
-*** End File

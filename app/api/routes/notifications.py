@@ -9,6 +9,7 @@ from app.db.models import DeviceToken, User, UserNotification
 from app.schemas.notifications import (
     DeviceTokenOut,
     DeviceTokenRegisterRequest,
+    DeviceTokenUnregisterRequest,
     ReminderPreferenceUpdateRequest,
     UserNotificationOut,
 )
@@ -59,6 +60,23 @@ def register_device(
     db.commit()
     db.refresh(device)
     return device
+
+
+@router.post("/unregister-device", status_code=status.HTTP_204_NO_CONTENT)
+def unregister_device(
+    body: DeviceTokenUnregisterRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    device = (
+        db.query(DeviceToken)
+        .filter(DeviceToken.token == body.token, DeviceToken.user_id == user.id)
+        .first()
+    )
+    if device:
+        db.delete(device)
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/devices", response_model=list[DeviceTokenOut])

@@ -11,8 +11,13 @@ class DeviceTokenRegisterRequest(BaseModel):
     reminder_lead_minutes: int = Field(default=60, ge=0, le=1440)
 
 
+class DeviceTokenUnregisterRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=512)
+
+
 class DeviceTokenOut(BaseModel):
     id: int
+    token: str
     platform: str
     delivery_provider: str
     reminders_enabled: bool

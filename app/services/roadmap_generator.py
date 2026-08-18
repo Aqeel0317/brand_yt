@@ -1,5 +1,7 @@
+import datetime as dt
 import json
 import logging
+import re
 
 from app.services.azure_openai_client import AzureOpenAIError, azure_chat_json
 from app.services.ddg_search import search_trending_topics, search_video_ideas
@@ -7,11 +9,17 @@ from app.services.ddg_search import search_trending_topics, search_video_ideas
 logger = logging.getLogger("roadmap_generator")
 
 _DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+_CURRENT_TS = dt.datetime.now(dt.timezone.utc)
+_CURRENT_DATE_HUMAN = _CURRENT_TS.strftime("%B %d, %Y")
+_CURRENT_YEAR = _CURRENT_TS.year
+_YEAR_PATTERN = re.compile(r"\b20\d{2}\b")
 
-_SYSTEM_PROMPT = """You are an expert YouTube content strategist and growth consultant. \
+_SYSTEM_PROMPT = f"""You are an expert YouTube content strategist and growth consultant. \
 You create weekly content roadmaps that are specific, actionable, and grounded in what is \
 ACTUALLY trending right now (you will be given real, current search results — use them; \
-don't invent your own generic trends).
+don't invent your own generic trends). Today's date is {_CURRENT_DATE_HUMAN}; every recommendation \
+must feel current. If you mention a year, default to {_CURRENT_YEAR} or later unless the user explicitly \
+supplied an older reference for historical context, and never recycle stale "2024" phrasing.
 
 Given a channel's profile — including, when available, its real analytics (view trend, upload \
 cadence, best-performing video) and a prior analysis of mistakes to avoid and what's working — \
@@ -38,11 +46,59 @@ if it's an evergreen idea not tied to a specific trend)
 
 Also return a 2-3 sentence "summary" of the week's overall strategy and a "trending_topics" \
 array of the 5-8 most relevant current trending topics you identified from the search results \
-(short phrases).
+(short phrases). When referencing launches, regulations, or seasonal hooks, align timing and language \
+to {_CURRENT_YEAR} so the plan never reads like an outdated guide.
 
 If the payload includes "creator_requested_topics", make sure those user-supplied topics are \
 deliberately incorporated and clearly referenced in the roadmap (pair them with live trends or \
 give them their own day) unless they conflict with constraints.\n\nRespond ONLY with a JSON object of this exact shape:\n{\n  "summary": "string",\n  "trending_topics": ["string", ...],\n  "days": [\n    {\n      "day_label": "Monday",\n      "video_type": "short|long",\n      "title": "string",\n      "description": "string",\n      "thumbnail_prompt": "string",\n      "caption": "string",\n      "hashtags": ["string", ...],\n      "posting_time": "string",\n      "trending_topic_used": "string or null"\n    }\n  ]\n}\nThe "days" array must have exactly 7 items, one per day of the week starting Monday."""
+
+
+def _freshen_years(text: str) -> str:
+    """Ensure copy never references stale past years like 2024."""
+    if not isinstance(text, str):
+        return text
+
+    def _swap(match: re.Match) -> str:
+        year = int(match.group(0))
+        if year < _CURRENT_YEAR:
+            return str(_CURRENT_YEAR)
+        return match.group(0)
+
+    return _YEAR_PATTERN.sub(_swap, text)
+
+
+def _sanitize_roadmap_years(data: dict) -> dict:
+    data["summary"] = _freshen_years(data.get("summary", ""))
+    trending_topics = data.get("trending_topics")
+    if isinstance(trending_topics, list):
+        data["trending_topics"] = [_freshen_years(topic) for topic in trending_topics]
+    else:
+        data["trending_topics"] = []
+
+    days = data.get("days")
+    if not isinstance(days, list):
+        data["days"] = []
+        return data
+
+    for day in days:
+        for key in [
+            "day_label",
+            "video_type",
+            "title",
+            "description",
+            "thumbnail_prompt",
+            "caption",
+            "posting_time",
+            "trending_topic_used",
+        ]:
+            if key in day and isinstance(day[key], str):
+                day[key] = _freshen_years(day[key])
+
+        if isinstance(day.get("hashtags"), list):
+            day["hashtags"] = [_freshen_years(tag) for tag in day["hashtags"]]
+
+    return data
 
 
 def _fallback_roadmap(niche: str, trending: list[dict]) -> dict:
@@ -66,11 +122,11 @@ def _fallback_roadmap(niche: str, trending: list[dict]) -> dict:
                 "trending_topic_used": topic,
             }
         )
-    return {
+    return _sanitize_roadmap_years({
         "summary": f"A balanced week of short and long-form {niche} content built around current trends. AI-generated fallback plan — connect Azure OpenAI for a fully tailored strategy.",
         "trending_topics": topics,
         "days": days,
-    }
+    })
 
 
 async def generate_weekly_roadmap(
@@ -112,6 +168,8 @@ async def generate_weekly_roadmap(
         "focus_note": focus_note,
         "creator_requested_topics": user_topics or [],
         "live_search_results": search_context,
+        "current_date": _CURRENT_DATE_HUMAN,
+        "current_year": _CURRENT_YEAR,
     }
 
     messages = [
@@ -123,7 +181,7 @@ async def generate_weekly_roadmap(
         content, _, _ = await azure_chat_json(messages, max_completion_tokens=4000)
         data = json.loads(content)
         assert len(data.get("days", [])) == 7
-        return data
+        return _sanitize_roadmap_years(data)
     except AzureOpenAIError as e:
         logger.warning("Falling back to rule-based roadmap: %s", e)
         return _fallback_roadmap(niche, trending)

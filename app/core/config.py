@@ -43,9 +43,12 @@ class Settings(BaseSettings):
     YOUTUBE_API_KEY: str = ""
 
     # ── Push notifications (Firebase Cloud Messaging) ──────────────────
-    # Legacy FCM server key. If unset, sends are logged/skipped instead of
-    # failing, so local dev works without it.
+    # Either set FCM_SERVICE_ACCOUNT_JSON (+ FCM_PROJECT_ID) to use the
+    # HTTP v1 API, or fall back to the legacy FCM_SERVER_KEY header.
     FCM_SERVER_KEY: str = ""
+    FCM_SERVICE_ACCOUNT_JSON: str = ""
+    FCM_PROJECT_ID: str = ""
+    FCM_VAPID_PUBLIC_KEY: str = ""
     REMINDER_SWEEP_INTERVAL_MINUTES: int = 15
 
     # ── App behavior ────────────────────────────────────────────────────

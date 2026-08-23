@@ -286,7 +286,7 @@ class LessonVideoCache(Base):
 
 
 class JarvisUsageGrant(Base):
-    """Tracks Jarvis voice assistant time allocations per user."""
+    """Tracks Atlas voice assistant time allocations per user."""
 
     __tablename__ = "jarvis_usage_grants"
 
@@ -313,7 +313,7 @@ class JarvisUsageGrant(Base):
 
 
 class JarvisUsageLedger(Base):
-    """Audit log of Jarvis time consumption events."""
+    """Audit log of Atlas time consumption events."""
 
     __tablename__ = "jarvis_usage_ledger"
 

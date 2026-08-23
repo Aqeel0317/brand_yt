@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     AZURE_OPENAI_DEPLOYMENT: str = "gpt-4.1-mini"
     AZURE_OPENAI_API_VERSION: str = "2024-08-01-preview"
 
-    # ── Azure AI Speech (voice) — Jarvis speech-to-text + text-to-speech ──
+    # ── Azure AI Speech (voice) — Atlas speech-to-text + text-to-speech ──
     AZURE_SPEECH_KEY: str = ""
     AZURE_SPEECH_REGION: str = ""
     AZURE_SPEECH_VOICE: str = "en-US-JennyNeural"

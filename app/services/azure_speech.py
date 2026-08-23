@@ -1,4 +1,4 @@
-"""Azure AI Speech integration — the Jarvis voice layer.
+"""Azure AI Speech integration — the Atlas voice layer.
 
 Two things live here:
 
@@ -9,7 +9,7 @@ Two things live here:
    browser bundle, and hand the frontend only the token + region.
 
 2. `synthesize_speech()` — server-side Neural TTS over the REST endpoint.
-   Takes text, returns MP3 bytes. Used when we want a full "Jarvis talks
+    Takes text, returns MP3 bytes. Used when we want a full "Atlas talks
    back" response without shipping the key to the client at all (simplest
    path; the SDK-token flow above is only needed if/when we move to
    client-side continuous recognition for a true wake-word experience).
@@ -108,7 +108,7 @@ async def synthesize_speech(
         "Ocp-Apim-Subscription-Key": settings.AZURE_SPEECH_KEY,
         "Content-Type": "application/ssml+xml",
         "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
-        "User-Agent": "yt-growth-copilot-jarvis",
+        "User-Agent": "yt-growth-copilot-atlas",
     }
 
     try:

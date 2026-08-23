@@ -1,6 +1,6 @@
-"""Server-owned brain for the YouTube Growth Copilot's Jarvis voice agent.
+"""Server-owned brain for the YouTube Growth Copilot's Atlas voice assistant.
 
-Same pattern as the BrandElevate Jarvis integration: the system prompt is
+Same pattern as the BrandElevate Atlas integration: the system prompt is
 built here (never shipped to the browser), and the model's JSON reply is
 parsed and validated here too, so the frontend only ever deals with a
 typed, already-checked action plan.
@@ -32,7 +32,7 @@ FOCUSABLE_MODULES = {
 def build_system_prompt(body: JarvisChatRequest) -> str:
     ctx = body.context
     lines = [
-        "You are Jarvis, the YouTube Growth Copilot's voice assistant. Keep replies under 100 words.",
+        "You are Atlas, the YouTube Growth Copilot's voice assistant. Keep replies under 100 words.",
         "You help the creator manage their channel roadmap, lessons, and competitor tracking by voice.",
     ]
 
@@ -81,7 +81,7 @@ def build_system_prompt(body: JarvisChatRequest) -> str:
         "lessons, competitors, notifications."
     )
     lines.append(
-        "UI focus: always populate focus_module in your JSON with whichever Jarvis module should"
+        "UI focus: always populate focus_module in your JSON with whichever Atlas module should"
         " light up based on the user's intent. Allowed values: channel, roadmap, lessons, "
         "competitors, calendar, analytics, notifications, support. Pick the single best match."
     )
@@ -150,7 +150,7 @@ def parse_agent_reply(raw: str) -> JarvisChatResponse:
             focus_module=normalized_focus,
         )
 
-    logger.warning("Jarvis agent reply was not valid JSON; falling back to raw text.")
+    logger.warning("Atlas agent reply was not valid JSON; falling back to raw text.")
     return JarvisChatResponse(reply=raw.strip() or "…", actions=[], insights=[], degraded=True, focus_module=None)
 
 

@@ -1,4 +1,4 @@
-"""Utility helpers for managing Jarvis usage time allocations.
+"""Utility helpers for managing Atlas usage time allocations.
 
 Tracks per-user grants (free trial + admin top-ups) and exposes helpers to
 reserve/consume time whenever the voice assistant hits Azure Speech/OpenAI.
@@ -12,11 +12,11 @@ from sqlalchemy.orm import Session
 from app.db.models import JarvisUsageGrant, JarvisUsageLedger, utcnow
 
 FREE_TRIAL_SECONDS = 3600  # 1 hour
-TRIAL_LABEL = "Free 1 hour Jarvis pass"
+TRIAL_LABEL = "Free 1 hour Atlas pass"
 
 
 class JarvisQuotaError(RuntimeError):
-    """Raised when a user tries to use Jarvis without remaining time."""
+    """Raised when a user tries to use Atlas without remaining time."""
 
 
 def _active_grants_stmt(user_id: int) -> select:
@@ -98,7 +98,7 @@ def consume_seconds(db: Session, user_id: int, seconds: int, *, reason: str) -> 
     now = utcnow()
     grants = get_active_grants(db, user_id)
     if not grants:
-        raise JarvisQuotaError("No active Jarvis grants.")
+        raise JarvisQuotaError("No active Atlas grants.")
 
     for grant in grants:
         available = max(grant.seconds_granted - grant.seconds_used, 0)
@@ -120,7 +120,7 @@ def consume_seconds(db: Session, user_id: int, seconds: int, *, reason: str) -> 
             break
 
     if remaining > 0:
-        raise JarvisQuotaError("Jarvis quota exhausted.")
+        raise JarvisQuotaError("Atlas quota exhausted.")
 
     db.commit()
     return get_remaining_seconds(db, user_id)

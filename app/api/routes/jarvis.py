@@ -49,7 +49,7 @@ TRANSCRIBE_SECONDS_COST = 60
 SPEECH_SDK_SECONDS_COST = 600
 
 QUOTA_EXHAUSTED_MESSAGE = (
-    "Jarvis usage time is exhausted. Please contact support or an admin to assign more tokens."
+    "Atlas usage time is exhausted. Please contact support or an admin to assign more tokens."
 )
 
 
@@ -72,7 +72,7 @@ async def jarvis_chat(
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Jarvis brain — owns the system prompt and reply parsing server-side
+    """Atlas brain — owns the system prompt and reply parsing server-side
     (see app/services/jarvis_agent.py). The frontend sends the raw
     utterance + a small context snapshot and gets back a validated action
     plan, never a raw model string it has to parse itself."""
@@ -93,7 +93,7 @@ async def jarvis_chat(
     except asyncio.TimeoutError:
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail="Jarvis took too long to respond. Please try again.",
+            detail="Atlas took too long to respond. Please try again.",
         )
 
 
@@ -118,7 +118,7 @@ async def text_to_speech(
         ) from exc
     remaining = _consume(db, _user.id, TTS_SECONDS_COST, reason="tts")
     response = Response(content=audio_bytes, media_type="audio/mpeg")
-    response.headers["X-Jarvis-Seconds-Remaining"] = str(remaining)
+    response.headers["X-Atlas-Seconds-Remaining"] = str(remaining)
     return response
 
 
@@ -161,7 +161,7 @@ async def speech_to_text(
     remaining = _consume(db, _user.id, TRANSCRIBE_SECONDS_COST, reason="stt")
     return JSONResponse(
         content=SpeechTranscriptionResponse(text=text).model_dump(),
-        headers={"X-Jarvis-Seconds-Remaining": str(remaining)},
+        headers={"X-Atlas-Seconds-Remaining": str(remaining)},
     )
 
 

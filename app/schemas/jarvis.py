@@ -19,7 +19,7 @@ class SpeechTranscriptionResponse(BaseModel):
     text: str
 
 
-# ── Jarvis voice agent ─────────────────────────────────────────────────
+# ── Atlas voice assistant ───────────────────────────────────────────────
 # Server-owned brain: the frontend sends the raw utterance + a small
 # snapshot of what's on screen (active channel stats, roadmap status,
 # lesson progress), and gets back a validated action plan. The system

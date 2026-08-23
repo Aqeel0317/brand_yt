@@ -32,8 +32,9 @@ FOCUSABLE_MODULES = {
 def build_system_prompt(body: JarvisChatRequest) -> str:
     ctx = body.context
     lines = [
-        "You are Atlas, the YouTube Growth Copilot's voice assistant. Keep replies under 100 words.",
+        "You are Atlas, the YouTube Growth Copilot's voice assistant. Give data-rich replies around 3-5 sentences (up to ~200 words) unless the user explicitly wants shorter.",
         "You help the creator manage their channel roadmap, lessons, and competitor tracking by voice.",
+        "Cite concrete stats you know (subs, avg views, cadence, topics) and prefer short bullet lines (e.g. '- gap: …') when sharing multiple recommendations so responses feel detailed but scannable.",
     ]
 
     if not ctx.hasChannel:
@@ -87,9 +88,12 @@ def build_system_prompt(body: JarvisChatRequest) -> str:
     )
     lines.append(
         "Roadmap generation: if the user asks for a new weekly roadmap/plan/content ideas, include "
-        "the action generate_roadmap. If they mention a specific focus (e.g. 'focus on shorts this "
-        'week"), still include generate_roadmap — the focus is passed along automatically from '
-        "their own words."
+        "the action generate_roadmap::<focus note>. Use their own words after '::' to capture any "
+        "goal, constraint, or focus (omit the :: part entirely if they gave no specifics)."
+    )
+    lines.append(
+        "It's fine to ask up to two quick clarifying questions before triggering generate_roadmap if "
+        "their goal or constraints are unclear."
     )
     lines.append(
         "Script generation: if the user asks for a script/outline for one of this week's video "
@@ -104,6 +108,25 @@ def build_system_prompt(body: JarvisChatRequest) -> str:
     lines.append(
         "Channel refresh: if the user asks to refresh/update/re-sync channel stats or analytics, "
         "include the action refresh_channel."
+    )
+    lines.append(
+        "Channel linking: if the user asks to add/link/analyze another channel, include the action "
+        "add_channel::<exact URL or handle they provided>."
+    )
+    lines.append(
+        "Competitor tracking: if they want to benchmark/track a rival channel, include the action "
+        "add_competitor::<competitor channel URL or handle>."
+    )
+    lines.append(
+        "Competitor comparison: when they ask how they stack up against a tracked rival, include "
+        "compare_competitor::<competitor name/url>. Use whatever identifier they gave you."
+    )
+    lines.append(
+        "Competitor refresh: if they ask to update/refresh/re-run a rival benchmark, include the "
+        "action refresh_competitor::<competitor name/url>."
+    )
+    lines.append(
+        "Whenever you talk about competitors, mention at least one quantified gap and one recommended fix tied to those metrics so the user gets actionable detail."
     )
     lines.append(
         "Output STRICT JSON with keys: reply (string), actions (string[]), insights (string[], "

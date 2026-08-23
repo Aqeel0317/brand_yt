@@ -1,4 +1,4 @@
-import datetime as dt
+from datetime import datetime, timezone
 import json
 import logging
 import re
@@ -10,7 +10,7 @@ from app.services.ddg_search import search_trending_topics, search_video_ideas
 logger = logging.getLogger("roadmap_generator")
 
 _DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-_CURRENT_TS = dt.datetime.now(dt.timezone.utc)
+_CURRENT_TS = datetime.now(timezone.utc)
 _CURRENT_DATE_HUMAN = _CURRENT_TS.strftime("%B %d, %Y")
 _MIN_PRESENT_YEAR = 2026
 _CURRENT_YEAR = max(_CURRENT_TS.year, _MIN_PRESENT_YEAR)

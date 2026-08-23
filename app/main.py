@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, auth, channel, competitor, lessons, notifications, onboarding, roadmap
+from app.api.routes import admin, auth, channel, competitor, jarvis, lessons, notifications, onboarding, roadmap
 from app.core.config import get_settings
 from app.db.database import Base, engine
 
@@ -53,4 +53,5 @@ app.include_router(competitor.router)
 app.include_router(roadmap.router)
 app.include_router(lessons.router)
 app.include_router(notifications.router)
+app.include_router(jarvis.router)
 app.include_router(admin.router)

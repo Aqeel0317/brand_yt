@@ -12,7 +12,8 @@ logger = logging.getLogger("roadmap_generator")
 _DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _CURRENT_TS = dt.datetime.now(dt.timezone.utc)
 _CURRENT_DATE_HUMAN = _CURRENT_TS.strftime("%B %d, %Y")
-_CURRENT_YEAR = _CURRENT_TS.year
+_MIN_PRESENT_YEAR = 2026
+_CURRENT_YEAR = max(_CURRENT_TS.year, _MIN_PRESENT_YEAR)
 _YEAR_PATTERN = re.compile(r"\b20\d{2}\b")
 
 _SYSTEM_PROMPT = dedent(
@@ -22,7 +23,7 @@ _SYSTEM_PROMPT = dedent(
         will be given real, current search results — use them; don't invent your own generic trends).
         Today's date is {_CURRENT_DATE_HUMAN}; every recommendation must feel current. If you mention a
         year, default to {_CURRENT_YEAR} or later unless the user explicitly supplied an older reference
-        for historical context, and never recycle stale "2024" phrasing.
+        for historical context, and never recycle stale pre-{_CURRENT_YEAR} phrasing.
 
         Given a channel's profile — including, when available, its real analytics (view trend, upload
         cadence, best-performing video) and a prior analysis of mistakes to avoid and what's working — plus
@@ -80,7 +81,7 @@ _SYSTEM_PROMPT = dedent(
 
 
 def _freshen_years(text: str) -> str:
-    """Ensure copy never references stale past years like 2024."""
+    """Ensure copy never references years earlier than the enforced current year."""
     if not isinstance(text, str):
         return text
 

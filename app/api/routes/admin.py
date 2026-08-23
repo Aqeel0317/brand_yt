@@ -1,4 +1,5 @@
 import asyncio
+import datetime as dt
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -8,16 +9,20 @@ from app.api.deps import get_admin_guard
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.database import get_db
-from app.db.models import DeviceToken, User, UserNotification
+from app.db.models import DeviceToken, JarvisUsageGrant, User, UserNotification, utcnow
 from app.schemas.admin import (
+    AdminJarvisGrantRequest,
+    AdminJarvisGrantResponse,
     AdminLoginRequest,
     AdminNotificationCreateRequest,
     AdminTokenResponse,
     AdminUserOut,
     AdminUsersResponse,
 )
+from app.schemas.jarvis import JarvisUsageGrantOut
 from app.schemas.notifications import UserNotificationOut
 from app.services.notification_dispatcher import deliver_to_device
+from app.services.jarvis_usage import grant_seconds
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 settings = get_settings()
@@ -126,3 +131,54 @@ async def send_custom_notification(
             )
 
     return notification
+
+
+@router.get(
+    "/users/{user_id}/jarvis-tokens",
+    response_model=list[JarvisUsageGrantOut],
+)
+def list_user_jarvis_tokens(
+    user_id: int,
+    _: dict = Depends(get_admin_guard),
+    db: Session = Depends(get_db),
+) -> list[JarvisUsageGrantOut]:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    grants = (
+        db.query(JarvisUsageGrant)
+        .filter(JarvisUsageGrant.user_id == user_id)
+        .order_by(JarvisUsageGrant.created_at.desc())
+        .all()
+    )
+    return [JarvisUsageGrantOut.model_validate(grant) for grant in grants]
+
+
+@router.post(
+    "/users/{user_id}/jarvis-tokens",
+    response_model=AdminJarvisGrantResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def grant_user_jarvis_tokens(
+    user_id: int,
+    body: AdminJarvisGrantRequest,
+    _: dict = Depends(get_admin_guard),
+    db: Session = Depends(get_db),
+) -> AdminJarvisGrantResponse:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    expires_at = None
+    if body.expires_in_hours:
+        expires_at = utcnow() + dt.timedelta(hours=body.expires_in_hours)
+    label = body.label.strip() if body.label else f"Admin grant ({body.minutes}m)"
+    grant = grant_seconds(
+        db,
+        user_id=user_id,
+        seconds=body.minutes * 60,
+        label=label,
+        note=body.note.strip() if body.note else None,
+        expires_at=expires_at,
+    )
+    return AdminJarvisGrantResponse.model_validate(grant)

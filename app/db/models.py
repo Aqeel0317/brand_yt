@@ -31,6 +31,9 @@ class User(Base):
     notifications: Mapped[list["UserNotification"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    jarvis_usage_grants: Mapped[list["JarvisUsageGrant"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class OnboardingProfile(Base):
@@ -280,3 +283,46 @@ class LessonVideoCache(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     channel: Mapped["Channel"] = relationship(back_populates="lesson_video_cache")
+
+
+class JarvisUsageGrant(Base):
+    """Tracks Jarvis voice assistant time allocations per user."""
+
+    __tablename__ = "jarvis_usage_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    label: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(30), default="trial")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    seconds_granted: Mapped[int] = mapped_column(Integer)
+    seconds_used: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    created_by_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    last_consumed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="jarvis_usage_grants")
+    ledger_entries: Mapped[list["JarvisUsageLedger"]] = relationship(
+        back_populates="grant", cascade="all, delete-orphan"
+    )
+
+
+class JarvisUsageLedger(Base):
+    """Audit log of Jarvis time consumption events."""
+
+    __tablename__ = "jarvis_usage_ledger"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    grant_id: Mapped[int] = mapped_column(ForeignKey("jarvis_usage_grants.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    seconds: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(50))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    grant: Mapped["JarvisUsageGrant"] = relationship(back_populates="ledger_entries")

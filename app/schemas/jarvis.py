@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -64,3 +66,36 @@ class JarvisChatResponse(BaseModel):
     insights: list[str] = Field(default_factory=list)
     degraded: bool = False
     focus_module: str | None = None
+    remaining_seconds: int | None = None
+
+
+class JarvisUsageGrantOut(BaseModel):
+    id: int
+    label: str
+    source: str
+    note: str | None = None
+    seconds_granted: int
+    seconds_used: int
+    remaining_seconds: int
+    created_by_admin: bool
+    expires_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class JarvisQuotaStatus(BaseModel):
+    remaining_seconds: int
+    total_seconds: int
+    grants: list[JarvisUsageGrantOut]
+
+
+class JarvisSpeechTokenResponse(BaseModel):
+    token: str
+    region: str
+    voice: str | None = None
+    language: str | None = None
+    expiresInSeconds: int
+    remaining_seconds: int

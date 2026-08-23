@@ -125,5 +125,3 @@ def consume_seconds(db: Session, user_id: int, seconds: int, *, reason: str) -> 
     db.commit()
     return get_remaining_seconds(db, user_id)
 
-
-*** End File

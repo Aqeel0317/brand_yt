@@ -17,6 +17,16 @@ from app.schemas.jarvis import ChatMessage, JarvisChatRequest, JarvisChatRespons
 logger = logging.getLogger("jarvis_agent")
 
 MAX_HISTORY_MESSAGES = 8
+FOCUSABLE_MODULES = {
+    "channel",
+    "roadmap",
+    "lessons",
+    "competitors",
+    "calendar",
+    "analytics",
+    "notifications",
+    "support",
+}
 
 
 def build_system_prompt(body: JarvisChatRequest) -> str:
@@ -71,6 +81,11 @@ def build_system_prompt(body: JarvisChatRequest) -> str:
         "lessons, competitors, notifications."
     )
     lines.append(
+        "UI focus: always populate focus_module in your JSON with whichever Jarvis module should"
+        " light up based on the user's intent. Allowed values: channel, roadmap, lessons, "
+        "competitors, calendar, analytics, notifications, support. Pick the single best match."
+    )
+    lines.append(
         "Roadmap generation: if the user asks for a new weekly roadmap/plan/content ideas, include "
         "the action generate_roadmap. If they mention a specific focus (e.g. 'focus on shorts this "
         'week"), still include generate_roadmap — the focus is passed along automatically from '
@@ -119,15 +134,24 @@ def parse_agent_reply(raw: str) -> JarvisChatResponse:
         reply = parsed.get("reply") or ""
         actions = parsed.get("actions")
         insights = parsed.get("insights")
+        focus_module = parsed.get("focus_module")
+        if isinstance(focus_module, str):
+            normalized_focus = focus_module.strip().lower() or None
+            if normalized_focus not in FOCUSABLE_MODULES:
+                normalized_focus = None
+        else:
+            normalized_focus = None
+
         return JarvisChatResponse(
             reply=str(reply),
             actions=[str(a) for a in actions] if isinstance(actions, list) else [],
             insights=[str(i) for i in insights] if isinstance(insights, list) else [],
             degraded=False,
+            focus_module=normalized_focus,
         )
 
     logger.warning("Jarvis agent reply was not valid JSON; falling back to raw text.")
-    return JarvisChatResponse(reply=raw.strip() or "…", actions=[], insights=[], degraded=True)
+    return JarvisChatResponse(reply=raw.strip() or "…", actions=[], insights=[], degraded=True, focus_module=None)
 
 
 def build_messages(body: JarvisChatRequest) -> list[dict]:

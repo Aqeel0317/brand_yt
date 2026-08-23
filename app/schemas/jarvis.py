@@ -63,3 +63,4 @@ class JarvisChatResponse(BaseModel):
     actions: list[str] = Field(default_factory=list)
     insights: list[str] = Field(default_factory=list)
     degraded: bool = False
+    focus_module: str | None = None

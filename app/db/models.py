@@ -311,6 +311,10 @@ class JarvisUsageGrant(Base):
         back_populates="grant", cascade="all, delete-orphan"
     )
 
+    @property
+    def remaining_seconds(self) -> int:
+        return max(0, self.seconds_granted - self.seconds_used)
+
 
 class JarvisUsageLedger(Base):
     """Audit log of Atlas time consumption events."""

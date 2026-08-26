@@ -91,6 +91,9 @@ class Channel(Base):
     missed_day_justifications: Mapped[list["MissedDayJustification"]] = relationship(
         back_populates="channel", cascade="all, delete-orphan"
     )
+    competitors: Mapped[list["Competitor"]] = relationship(
+        back_populates="channel", cascade="all, delete-orphan"
+    )
 
 
 class Roadmap(Base):
@@ -187,6 +190,8 @@ class Competitor(Base):
 
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    channel: Mapped["Channel"] = relationship(back_populates="competitors")
 
 
 class DeviceToken(Base):
